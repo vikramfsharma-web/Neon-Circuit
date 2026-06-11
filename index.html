@@ -4,6 +4,21 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Neon Circuit</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Neon Circuit">
+<meta name="theme-color" content="#00f5ff">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+
+<!-- AdMob Setup -->
+<script>
+  const ADMOB_CONFIG = {
+    BANNER_ID:       "ca-app-pub-3940256099942544/6300978111",
+    INTERSTITIAL_ID: "ca-app-pub-3940256099942544/1033173712",
+    APP_ID:          "ca-app-pub-3940256099942544~3347511713",
+  };
+</script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
 
@@ -278,6 +293,11 @@
   </div>
 
   <div class="hint" id="hint-text">TAP A TILE TO ROTATE · CONNECT ALL NODES TO POWER UP</div>
+
+  <!-- BANNER AD -->
+  <div id="banner-ad" style="width:100%;max-width:320px;height:50px;margin-top:10px;background:#0d1526;border:1px solid rgba(0,245,255,0.1);border-radius:6px;display:flex;align-items:center;justify-content:center;">
+    <div style="font-family:Share Tech Mono,monospace;font-size:10px;color:rgba(160,196,216,0.3);letter-spacing:2px;">BANNER AD — ADMOB</div>
+  </div>
 </div>
 
 <!-- Start overlay -->
@@ -698,6 +718,41 @@ document.getElementById('btn-hint').addEventListener('click', () => {
   document.getElementById('score-display').textContent = state.score;
 });
 
+// ── AdMob Interstitial ──
+let adLevelCount = 0;
+
+function showInterstitialAd(callback) {
+  adLevelCount++;
+  if (adLevelCount % 2 !== 0) { callback(); return; }
+  const overlay = document.getElementById("ad-overlay");
+  const timerEl = document.getElementById("ad-timer");
+  const skipBtn = document.getElementById("ad-skip");
+  overlay.style.display = "flex";
+  skipBtn.style.display = "none";
+  let secs = 5;
+  timerEl.textContent = secs;
+  if (window.admob) {
+    try {
+      window.admob.interstitial.load({ adUnitId: ADMOB_CONFIG.INTERSTITIAL_ID });
+      window.admob.interstitial.show();
+    } catch(e) {}
+  }
+  const interval = setInterval(() => {
+    secs--;
+    timerEl.textContent = secs;
+    if (secs <= 0) {
+      clearInterval(interval);
+      skipBtn.style.display = "block";
+      timerEl.style.display = "none";
+    }
+  }, 1000);
+  skipBtn.onclick = () => {
+    overlay.style.display = "none";
+    timerEl.style.display = "block";
+    callback();
+  };
+}
+
 // ── Win screen ──
 function showWin() {
   const lvl = LEVELS[state.level % LEVELS.length];
@@ -751,7 +806,9 @@ document.getElementById('btn-restart').addEventListener('click', () => {
 document.getElementById('btn-win-next').addEventListener('click', () => {
   state.level++;
   document.getElementById('win-overlay').classList.add('hidden');
-  loadLevel(state.level);
+  showInterstitialAd(() => {
+    loadLevel(state.level);
+  });
 });
 
 document.getElementById('btn-start').addEventListener('click', () => {
@@ -764,6 +821,28 @@ window.addEventListener('resize', resize);
 // Init
 loadLevel(0);
 resize();
+
+// Register service worker for PWA/offline support
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js')
+      .then(() => console.log('SW registered'))
+      .catch(e => console.log('SW error', e));
+  });
+}
 </script>
+<!-- AD OVERLAY -->
+<div id="ad-overlay" style="display:none;position:fixed;inset:0;background:rgba(6,10,20,0.96);z-index:200;flex-direction:column;align-items:center;justify-content:center;gap:20px;">
+  <div style="font-family:Orbitron,sans-serif;font-size:11px;letter-spacing:3px;color:#a0c4d8;opacity:0.6;">ADVERTISEMENT</div>
+  <div id="ad-container" style="width:320px;min-height:250px;background:#0d1526;border:1px solid rgba(0,245,255,0.15);border-radius:12px;display:flex;align-items:center;justify-content:center;">
+    <div style="text-align:center;padding:20px;">
+      <div style="font-family:Orbitron,sans-serif;font-size:18px;color:#00f5ff;text-shadow:0 0 12px #00f5ff;margin-bottom:8px;">AD SPACE</div>
+      <div style="font-size:11px;color:#a0c4d8;opacity:0.5;letter-spacing:1px;">Your AdMob ad appears here</div>
+    </div>
+  </div>
+  <div id="ad-timer" style="font-family:Orbitron,sans-serif;font-size:24px;color:#ffd700;text-shadow:0 0 8px #ffd700;">5</div>
+  <button id="ad-skip" style="display:none;padding:12px 24px;background:transparent;border:1px solid rgba(0,245,255,0.3);border-radius:8px;color:#00f5ff;font-family:Share Tech Mono,monospace;font-size:12px;letter-spacing:2px;cursor:pointer;">SKIP AD ▶</button>
+</div>
+
 </body>
 </html>
