@@ -1,8 +1,0 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "io.github.vikramfsharma_web.twa",
-        "sha256_cert_fingerprints": ["ED:2B:69:27:05:96:1B:E4:7F:92:2D:B4:BA:7F:0E:87:FE:90:9E:86:16:FC:E4:56:FF:3F:76:27:57:DE:77:7E"]
-      }
-    }]
