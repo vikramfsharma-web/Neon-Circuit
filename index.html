@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Neon Circuit</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #060a14;
+    --panel: #0d1526;
+    --cyan: #00f5ff;
+    --magenta: #ff00c8;
+    --gold: #ffd700;
+    --green: #00ff88;
+    --dim: #1a2a3a;
+    --wire: #1e3a5a;
+    --text: #a0c4d8;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #app {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 420px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 12px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 0 8px;
+  }
+
+  .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: 22px;
+    letter-spacing: 3px;
+    color: var(--cyan);
+    text-shadow: 0 0 12px var(--cyan), 0 0 30px rgba(0,245,255,0.3);
+  }
+
+  .logo span { color: var(--magenta); text-shadow: 0 0 12px var(--magenta); }
+
+  .meta {
+    display: flex;
+    gap: 16px;
+    font-size: 12px;
+    color: var(--text);
+  }
+
+  .meta-item { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .meta-val {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--gold);
+    text-shadow: 0 0 8px var(--gold);
+  }
+  .meta-label { font-size: 9px; letter-spacing: 1px; opacity: 0.6; }
+
+  /* ── LEVEL BADGE ── */
+  .level-badge {
+    width: 100%;
+    text-align: center;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 11px;
+    letter-spacing: 4px;
+    color: var(--magenta);
+    padding: 4px 0 10px;
+    text-shadow: 0 0 8px var(--magenta);
+  }
+
+  /* ── GRID ── */
+  #grid-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    background: var(--panel);
+    border: 1px solid rgba(0,245,255,0.15);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 0 40px rgba(0,245,255,0.05), inset 0 0 60px rgba(0,0,0,0.5);
+  }
+
+  #grid-wrap::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.04) 1px, transparent 1px);
+    background-size: calc(100%/5) calc(100%/5);
+    pointer-events: none;
+  }
+
+  #game-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+
+  /* ── CONTROLS ── */
+  .controls {
+    display: flex;
+    gap: 12px;
+    margin-top: 16px;
+    width: 100%;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 12px;
+    background: transparent;
+    border: 1px solid rgba(0,245,255,0.3);
+    border-radius: 8px;
+    color: var(--cyan);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .btn:hover, .btn:active {
+    background: rgba(0,245,255,0.08);
+    border-color: var(--cyan);
+    box-shadow: 0 0 12px rgba(0,245,255,0.2);
+  }
+
+  .btn-primary {
+    border-color: var(--magenta);
+    color: var(--magenta);
+  }
+  .btn-primary:hover, .btn-primary:active {
+    background: rgba(255,0,200,0.08);
+    box-shadow: 0 0 12px rgba(255,0,200,0.2);
+  }
+
+  /* ── HINT TEXT ── */
+  .hint {
+    margin-top: 12px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: rgba(160,196,216,0.5);
+    text-align: center;
+  }
+
+  /* ── OVERLAY ── */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(6,10,20,0.92);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    gap: 20px;
+    backdrop-filter: blur(4px);
+  }
+
+  .overlay.hidden { display: none; }
+
+  .overlay-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    text-align: center;
+  }
+
+  .overlay-title.win {
+    color: var(--green);
+    text-shadow: 0 0 20px var(--green), 0 0 60px rgba(0,255,136,0.3);
+  }
+
+  .overlay-title.start {
+    color: var(--cyan);
+    text-shadow: 0 0 20px var(--cyan), 0 0 60px rgba(0,245,255,0.3);
+  }
+
+  .overlay-sub {
+    font-size: 13px;
+    letter-spacing: 3px;
+    opacity: 0.6;
+    text-align: center;
+    max-width: 280px;
+    line-height: 1.8;
+  }
+
+  .overlay-score {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 48px;
+    font-weight: 900;
+    color: var(--gold);
+    text-shadow: 0 0 20px var(--gold);
+  }
+
+  .stars {
+    display: flex;
+    gap: 8px;
+    font-size: 32px;
+  }
+
+  .move-info {
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: var(--text);
+    opacity: 0.7;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">NEON<span>·</span>CIRCUIT</div>
+    <div class="meta">
+      <div class="meta-item">
+        <div class="meta-val" id="score-display">0</div>
+        <div class="meta-label">SCORE</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-val" id="moves-display">0</div>
+        <div class="meta-label">MOVES</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="level-badge" id="level-badge">LEVEL 01 — BOOT SEQUENCE</div>
+
+  <div id="grid-wrap">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="btn-restart">↺ RESET</button>
+    <button class="btn btn-primary" id="btn-hint">⚡ HINT</button>
+    <button class="btn" id="btn-next" style="display:none">NEXT ▶</button>
+  </div>
+
+  <div class="hint" id="hint-text">TAP A TILE TO ROTATE · CONNECT ALL NODES TO POWER UP</div>
+</div>
+
+<!-- Start overlay -->
+<div class="overlay" id="start-overlay">
+  <div class="overlay-title start">NEON<br>CIRCUIT</div>
+  <div class="overlay-sub">ROTATE TILES TO CONNECT<br>ALL NODES TO THE POWER SOURCE<br>USE FEWER MOVES FOR MORE STARS</div>
+  <button class="btn btn-primary" id="btn-start" style="max-width:200px;padding:16px">▶ START GAME</button>
+</div>
+
+<!-- Win overlay -->
+<div class="overlay hidden" id="win-overlay">
+  <div class="overlay-title win">CIRCUIT<br>COMPLETE</div>
+  <div class="stars" id="win-stars">⭐⭐⭐</div>
+  <div class="overlay-score" id="win-score">0</div>
+  <div class="move-info" id="win-moves">SOLVED IN 0 MOVES</div>
+  <button class="btn btn-primary" id="btn-win-next" style="max-width:200px;padding:16px">NEXT LEVEL ▶</button>
+</div>
+
+<script>
+// ─────────────────────────────────────────
+//  NEON CIRCUIT — Puzzle Game Engine
+// ─────────────────────────────────────────
+
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+
+// Tile types: each tile has connection sides encoded as [N, E, S, W] booleans
+// Tile shapes:
+//  'I' : straight  (N,S or E,W)
+//  'L' : elbow     (N,E etc)
+//  'T' : tee       (N,E,S etc)
+//  'X' : cross     (all 4)
+//  'E' : end/node  (one side)
+
+const TILE_TYPES = {
+  'I': [[1,0,1,0]],
+  'L': [[1,1,0,0],[0,1,1,0],[0,0,1,1],[1,0,0,1]],
+  'T': [[1,1,1,0],[0,1,1,1],[1,0,1,1],[1,1,0,1]],
+  'X': [[1,1,1,1]],
+  'E': [[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]],
+};
+
+// [N,E,S,W] index helpers
+const N=0,E=1,S=2,W=3;
+const OPPOSITE = [S,W,N,E];
+const DIR_DELTA = [[-1,0],[0,1],[1,0],[0,-1]]; // row,col delta for N,E,S,W
+
+// ── Level definitions (grid size + solution layout) ──
+// Each cell: { type, rot } rot = 0..3 clockwise 90°
+// 'P' = power source (special cyan node)
+// Connection mask after rotation: rotate base connections by rot steps CW
+
+function rotateMask(mask, r) {
+  // rotate [N,E,S,W] clockwise r times
+  let m = [...mask];
+  for (let i=0;i<r;i++) m = [m[W], m[N], m[E], m[S]];
+  return m;
+}
+
+function getMask(type, rot) {
+  const base = TILE_TYPES[type][0];
+  return rotateMask(base, rot % 4);
+}
+
+// Build a level as a grid of cells with solution rotations
+// We'll generate levels procedurally from a solved state then scramble
+
+const LEVELS = [
+  // Level 1: 4x4 simple
+  { size: 4, par: 6, name: 'BOOT SEQUENCE' },
+  { size: 4, par: 8, name: 'SIGNAL TRACE' },
+  { size: 5, par: 10, name: 'NODE MATRIX' },
+  { size: 5, par: 12, name: 'POWER GRID' },
+  { size: 5, par: 14, name: 'DEEP CIRCUIT' },
+  { size: 6, par: 16, name: 'NEURAL LINK' },
+  { size: 6, par: 18, name: 'SYSTEM CORE' },
+  { size: 6, par: 20, name: 'MAINFRAME' },
+];
+
+// ── Game state ──
+let state = {
+  level: 0,
+  score: 0,
+  moves: 0,
+  grid: [],
+  size: 4,
+  solved: false,
+  hintCell: null,
+  hintTimer: null,
+};
+
+// ── Generate a level ──
+function generateLevel(levelIdx) {
+  const lvl = LEVELS[levelIdx % LEVELS.length];
+  const size = lvl.size;
+
+  // Create a solved grid using a spanning tree approach
+  // Start from (0,0) as power source, do BFS to build connections
+  const grid = Array.from({length:size}, (_,r) =>
+    Array.from({length:size}, (_,c) => ({
+      type: 'I', rot: 0, mask: [0,0,0,0],
+      connected: false, isSource: false, isSink: false,
+      solvedRot: 0
+    }))
+  );
+
+  // BFS spanning tree
+  const visited = Array.from({length:size}, () => Array(size).fill(false));
+  const queue = [{r:0,c:0}];
+  visited[0][0] = true;
+  const connections = []; // {r1,c1,r2,c2,dir}
+
+  while(queue.length) {
+    const idx = Math.floor(Math.random()*queue.length);
+    const {r,c} = queue[idx];
+    queue.splice(idx,1);
+
+    const dirs = [0,1,2,3].sort(()=>Math.random()-0.5);
+    for(const d of dirs) {
+      const nr = r+DIR_DELTA[d][0], nc = c+DIR_DELTA[d][1];
+      if(nr<0||nr>=size||nc<0||nc>=size||visited[nr][nc]) continue;
+      visited[nr][nc]=true;
+      connections.push({r1:r,c1:c,r2:nr,c2:nc,dir:d});
+      queue.push({r:nr,c:nc});
+    }
+  }
+
+  // Build connection masks for each cell
+  const masks = Array.from({length:size},()=>Array.from({length:size},()=>[0,0,0,0]));
+  for(const {r1,c1,r2,c2,dir} of connections) {
+    masks[r1][c1][dir] = 1;
+    masks[r2][c2][OPPOSITE[dir]] = 1;
+  }
+
+  // Assign tile types based on connection count
+  for(let r=0;r<size;r++) for(let c=0;c<size;c++) {
+    const m = masks[r][c];
+    const cnt = m.reduce((a,b)=>a+b,0);
+    // find rotation that matches this mask among a given type
+    let type, rot;
+    if(cnt===4) { type='X'; rot=0; }
+    else if(cnt===3) { type='T'; rot=findRot('T',m); }
+    else if(cnt===2) {
+      // straight or elbow?
+      if((m[N]&&m[S])||(m[E]&&m[W])) { type='I'; rot=findRot('I',m); }
+      else { type='L'; rot=findRot('L',m); }
+    }
+    else { type='E'; rot=findRot('E',m); }
+
+    grid[r][c].type = type;
+    grid[r][c].solvedRot = rot;
+    grid[r][c].mask = [...m];
+  }
+
+  // Mark source and sinks
+  grid[0][0].isSource = true;
+  // Mark a few random leaves as sinks (end nodes)
+  for(let r=0;r<size;r++) for(let c=0;c<size;c++) {
+    const m = masks[r][c];
+    if(m.reduce((a,b)=>a+b,0)===1 && !(r===0&&c===0)) {
+      grid[r][c].isSink = true;
+    }
+  }
+
+  // Scramble: randomize rotations
+  for(let r=0;r<size;r++) for(let c=0;c<size;c++) {
+    if(grid[r][c].isSource) { grid[r][c].rot=grid[r][c].solvedRot; continue; }
+    grid[r][c].rot = Math.floor(Math.random()*4);
+  }
+
+  return {grid, size, par: lvl.par, name: lvl.name};
+}
+
+function findRot(type, targetMask) {
+  const base = TILE_TYPES[type][0];
+  for(let r=0;r<4;r++) {
+    const m = rotateMask(base, r);
+    if(m.every((v,i)=>v===targetMask[i])) return r;
+  }
+  return 0;
+}
+
+// ── Check connectivity ──
+function checkConnected(grid, size) {
+  // BFS from source, check if all sinks are reached
+  const reached = Array.from({length:size},()=>Array(size).fill(false));
+  const queue = [];
+
+  // find source
+  for(let r=0;r<size;r++) for(let c=0;c<size;c++) {
+    if(grid[r][c].isSource) { queue.push({r,c}); reached[r][c]=true; }
+  }
+
+  while(queue.length) {
+    const {r,c} = queue.shift();
+    const cell = grid[r][c];
+    const mask = rotateMask(TILE_TYPES[cell.type][0], cell.rot);
+    for(let d=0;d<4;d++) {
+      if(!mask[d]) continue;
+      const nr=r+DIR_DELTA[d][0], nc=c+DIR_DELTA[d][1];
+      if(nr<0||nr>=size||nc<0||nc>=size||reached[nr][nc]) continue;
+      const neighbor = grid[nr][nc];
+      const nmask = rotateMask(TILE_TYPES[neighbor.type][0], neighbor.rot);
+      if(nmask[OPPOSITE[d]]) {
+        reached[nr][nc]=true;
+        queue.push({r:nr,c:nc});
+      }
+    }
+  }
+
+  // Mark connected state
+  let allSinksReached = true;
+  for(let r=0;r<size;r++) for(let c=0;c<size;c++) {
+    grid[r][c].connected = reached[r][c];
+    if(grid[r][c].isSink && !reached[r][c]) allSinksReached = false;
+  }
+  return allSinksReached;
+}
+
+// ── Drawing ──
+let CELL = 64;
+let animFrame = 0;
+let pulsePhase = 0;
+
+function resize() {
+  const wrap = document.getElementById('grid-wrap');
+  const w = wrap.clientWidth;
+  canvas.width = w;
+  canvas.height = w;
+  CELL = w / state.size;
+  draw();
+}
+
+function draw() {
+  pulsePhase += 0.03;
+  const {grid, size} = state;
+  const W = canvas.width;
+  ctx.clearRect(0,0,W,W);
+
+  for(let r=0;r<size;r++) for(let c=0;c<size;c++) {
+    drawCell(r, c, grid[r][c]);
+  }
+
+  // Hint highlight
+  if(state.hintCell) {
+    const {r,c} = state.hintCell;
+    const x = c*CELL, y = r*CELL;
+    ctx.save();
+    ctx.strokeStyle = '#ffd700';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#ffd700';
+    ctx.shadowBlur = 15;
+    const pulse = 0.5+0.5*Math.sin(pulsePhase*4);
+    ctx.globalAlpha = 0.4+0.6*pulse;
+    ctx.strokeRect(x+3,y+3,CELL-6,CELL-6);
+    ctx.restore();
+  }
+
+  animFrame = requestAnimationFrame(draw);
+}
+
+function drawCell(r, c, cell) {
+  const x = c*CELL, y = r*CELL;
+  const cx = x+CELL/2, cy = y+CELL/2;
+  const isConnected = cell.connected;
+  const isHint = state.hintCell && state.hintCell.r===r && state.hintCell.c===c;
+
+  // Cell background
+  ctx.save();
+  ctx.fillStyle = isConnected ? 'rgba(0,245,255,0.04)' : 'rgba(10,20,35,0.6)';
+  ctx.fillRect(x+1,y+1,CELL-2,CELL-2);
+
+  // Draw wires
+  const mask = rotateMask(TILE_TYPES[cell.type][0], cell.rot);
+  const wireColor = isConnected ? '#00f5ff' : '#1e3a5a';
+  const wireGlow = isConnected ? '#00f5ff' : 'transparent';
+  const wireWidth = Math.max(3, CELL*0.12);
+
+  ctx.strokeStyle = wireColor;
+  ctx.lineWidth = wireWidth;
+  ctx.lineCap = 'round';
+  if(isConnected) {
+    ctx.shadowColor = wireGlow;
+    ctx.shadowBlur = 8+4*Math.sin(pulsePhase);
+  } else {
+    ctx.shadowBlur = 0;
+  }
+
+  ctx.beginPath();
+  // Draw from center to each connected side
+  if(mask[N]) { ctx.moveTo(cx,cy); ctx.lineTo(cx,y); }
+  if(mask[S]) { ctx.moveTo(cx,cy); ctx.lineTo(cx,y+CELL); }
+  if(mask[E]) { ctx.moveTo(cx,cy); ctx.lineTo(x+CELL,cy); }
+  if(mask[W]) { ctx.moveTo(cx,cy); ctx.lineTo(x,cy); }
+  ctx.stroke();
+
+  // Center node dot
+  const dotR = CELL*0.1;
+  if(cell.isSource) {
+    // Power source: glowing cyan ring
+    ctx.shadowColor = '#00f5ff';
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = '#00f5ff';
+    ctx.beginPath();
+    ctx.arc(cx, cy, dotR*1.8, 0, Math.PI*2);
+    ctx.fill();
+    // Inner
+    ctx.fillStyle = '#060a14';
+    ctx.beginPath();
+    ctx.arc(cx, cy, dotR*0.9, 0, Math.PI*2);
+    ctx.fill();
+    // Pulse ring
+    const pr = dotR*1.8 + 4*Math.sin(pulsePhase)*2;
+    ctx.strokeStyle = 'rgba(0,245,255,0.4)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, pr, 0, Math.PI*2);
+    ctx.stroke();
+  } else if(cell.isSink) {
+    // Sink: magenta node
+    const lit = isConnected;
+    ctx.shadowColor = lit ? '#ff00c8' : '#3a1040';
+    ctx.shadowBlur = lit ? 16+6*Math.sin(pulsePhase) : 4;
+    ctx.fillStyle = lit ? '#ff00c8' : '#3a1040';
+    ctx.beginPath();
+    ctx.arc(cx, cy, dotR*2, 0, Math.PI*2);
+    ctx.fill();
+    if(lit) {
+      ctx.strokeStyle = 'rgba(255,0,200,0.5)';
+      ctx.lineWidth = 1.5;
+      const pr2 = dotR*2 + 4*Math.sin(pulsePhase+1)*2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, pr2, 0, Math.PI*2);
+      ctx.stroke();
+    }
+  } else {
+    ctx.shadowColor = isConnected ? '#00f5ff' : '#1e3a5a';
+    ctx.shadowBlur = isConnected ? 6 : 0;
+    ctx.fillStyle = isConnected ? '#00aacc' : '#1e3a5a';
+    ctx.beginPath();
+    ctx.arc(cx, cy, dotR, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+// ── Input ──
+function getCellFromEvent(e) {
+  const rect = canvas.getBoundingClientRect();
+  let px, py;
+  if(e.touches) {
+    px = e.touches[0].clientX - rect.left;
+    py = e.touches[0].clientY - rect.top;
+  } else {
+    px = e.clientX - rect.left;
+    py = e.clientY - rect.top;
+  }
+  // Scale for retina
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const r = Math.floor((py*scaleY) / CELL);
+  const c = Math.floor((px*scaleX) / CELL);
+  if(r<0||r>=state.size||c<0||c>=state.size) return null;
+  return {r,c};
+}
+
+function handleTap(e) {
+  e.preventDefault();
+  if(state.solved) return;
+  const cell = getCellFromEvent(e);
+  if(!cell) return;
+  const {r,c} = cell;
+  if(state.grid[r][c].isSource) return; // can't rotate source
+
+  state.grid[r][c].rot = (state.grid[r][c].rot + 1) % 4;
+  state.moves++;
+  document.getElementById('moves-display').textContent = state.moves;
+
+  // Clear hint if rotated that cell
+  if(state.hintCell && state.hintCell.r===r && state.hintCell.c===c) {
+    clearHint();
+  }
+
+  const won = checkConnected(state.grid, state.size);
+  if(won) {
+    state.solved = true;
+    setTimeout(showWin, 400);
+  }
+}
+
+canvas.addEventListener('click', handleTap);
+canvas.addEventListener('touchstart', handleTap, {passive:false});
+
+// ── Hint system ──
+function clearHint() {
+  state.hintCell = null;
+  if(state.hintTimer) clearTimeout(state.hintTimer);
+  state.hintTimer = null;
+  document.getElementById('hint-text').textContent = 'TAP A TILE TO ROTATE · CONNECT ALL NODES TO POWER UP';
+}
+
+document.getElementById('btn-hint').addEventListener('click', () => {
+  if(state.solved) return;
+  // Find a cell that needs rotation
+  const wrongs = [];
+  for(let r=0;r<state.size;r++) for(let c=0;c<state.size;c++) {
+    const cell = state.grid[r][c];
+    if(!cell.isSource && cell.rot !== cell.solvedRot) wrongs.push({r,c});
+  }
+  if(wrongs.length===0) return;
+  const pick = wrongs[Math.floor(Math.random()*wrongs.length)];
+  state.hintCell = pick;
+  document.getElementById('hint-text').textContent = `HINT: ROTATE THE HIGHLIGHTED TILE`;
+  state.hintTimer = setTimeout(clearHint, 3000);
+  // Penalize score slightly
+  state.score = Math.max(0, state.score - 10);
+  document.getElementById('score-display').textContent = state.score;
+});
+
+// ── Win screen ──
+function showWin() {
+  const lvl = LEVELS[state.level % LEVELS.length];
+  const par = lvl.par;
+  const moves = state.moves;
+
+  let stars = 1;
+  if(moves <= par) stars = 3;
+  else if(moves <= par*1.5) stars = 2;
+
+  const bonus = Math.max(0, (par - moves) * 20);
+  const base = 100 * (state.level+1);
+  const levelScore = base + bonus;
+  state.score += levelScore;
+
+  document.getElementById('score-display').textContent = state.score;
+  document.getElementById('win-score').textContent = '+'+levelScore;
+  document.getElementById('win-moves').textContent = `SOLVED IN ${moves} MOVES · PAR ${par}`;
+  document.getElementById('win-stars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3-stars);
+
+  document.getElementById('win-overlay').classList.remove('hidden');
+}
+
+// ── Level load ──
+function loadLevel(idx) {
+  cancelAnimationFrame(animFrame);
+  clearHint();
+
+  const data = generateLevel(idx);
+  state.grid = data.grid;
+  state.size = data.size;
+  state.moves = 0;
+  state.solved = false;
+  state.hintCell = null;
+
+  document.getElementById('moves-display').textContent = '0';
+  document.getElementById('level-badge').textContent =
+    `LEVEL ${String(idx+1).padStart(2,'0')} — ${data.name}`;
+  document.getElementById('hint-text').textContent = 'TAP A TILE TO ROTATE · CONNECT ALL NODES TO POWER UP';
+
+  checkConnected(state.grid, state.size);
+  resize();
+}
+
+// ── Buttons ──
+document.getElementById('btn-restart').addEventListener('click', () => {
+  document.getElementById('win-overlay').classList.add('hidden');
+  loadLevel(state.level);
+});
+
+document.getElementById('btn-win-next').addEventListener('click', () => {
+  state.level++;
+  document.getElementById('win-overlay').classList.add('hidden');
+  loadLevel(state.level);
+});
+
+document.getElementById('btn-start').addEventListener('click', () => {
+  document.getElementById('start-overlay').classList.add('hidden');
+  loadLevel(0);
+});
+
+window.addEventListener('resize', resize);
+
+// Init
+loadLevel(0);
+resize();
+</script>
+</body>
+</html>
